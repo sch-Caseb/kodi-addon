@@ -143,3 +143,39 @@ msgstr "اختبار مفتاح API"
 msgctxt "#32042"
 msgid "Enable, then press OK to close settings and see the result"
 msgstr "فعّل ثم اضغط موافق لإغلاق الإعدادات ورؤية النتيجة"
+
+msgctxt "#32043"
+msgid "Report"
+msgstr "إبلاغ"
+
+msgctxt "#32044"
+msgid "Show a Report button under the skip prompt (needs API key)"
+msgstr "إظهار زر إبلاغ أسفل زر التخطي (يتطلب مفتاح API)"
+
+msgctxt "#32045"
+msgid "Reporting"
+msgstr "الإبلاغ"
+
+msgctxt "#32046"
+msgid "Hide the Report button under the skip prompt"
+msgstr "إخفاء زر إبلاغ أسفل زر التخطي"
+
+msgctxt "#32047"
+msgid "Appearance"
+msgstr "المظهر"
+
+msgctxt "#32048"
+msgid "Button style"
+msgstr "نمط الزر"
+
+msgctxt "#32049"
+msgid "Classic"
+msgstr "كلاسيكي"
+
+msgctxt "#32050"
+msgid "Glass"
+msgstr "زجاجي"
+
+msgctxt "#32051"
+msgid "Retry for late metadata (up to 30 seconds)"
+msgstr "إعادة المحاولة عند تأخر البيانات الوصفية (حتى 30 ثانية)"

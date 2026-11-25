@@ -1,5 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- 720p layout; defaultRes in overlay.py is 1080i — keep in sync if you switch resolution. -->
+<!-- Texture paths are full `special://home/addons/...` paths on purpose.
+
+     Kodi resolves a texture name through CGUITextureManager::GetTexturePath, which uses
+     the name as-is only when CURL::IsFullPath says so (it starts with "/" or contains
+     "://"). Everything else is looked for under the *active skin's* media folder, never
+     the add-on's own skin folder, so a relative "pill.png" resolves to nothing: the pill
+     draws invisible and only its label shows. The image-based pills this replaced got
+     away with relative names because Python set their paths absolutely
+     (ControlImage.setImage); a button has no texture setter — CGUIButtonControl exposes
+     SetLabel and SetLabel2 only — so the path has to be written here.
+-->
+<!-- Classic pills, 720p layout.
+
+     overlay.py works the resolution out from the screen height (`_detect_res()`) and
+     passes it to the window, so this file is the one Kodi loads on a 720-line screen.
+
+     Same design as the 1080i file: one <control type="button"> per pill with an
+     auto width. The label floor here is 230px, measured against the widest shipped
+     translation in this font (Polish "Pomiń napisy końcowe", 193px) plus the corner
+     inset, and the cap is 245px. The group is placed so the 230px pill ends where the
+     old 200px pill ended, 20px from the screen edge. -->
 <window type="dialog" id="14000">
     <defaultcontrol always="true">3001</defaultcontrol>
     <coordinates>
@@ -9,47 +29,49 @@
     </coordinates>
     <controls>
         <control type="group">
-            <posx>1060</posx>
-            <posy>580</posy>
-            <width>200</width>
-            <height>38</height>
+            <posx>1030</posx>
+            <posy>560</posy>
+            <width>245</width>
+            <height>82</height>
 
             <animation effect="slide" start="32,0" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>
             <animation effect="fade" start="0" end="100" time="260">WindowOpen</animation>
             <animation effect="slide" start="0,0" end="32,0" time="200" tween="cubic" easing="in">WindowClose</animation>
             <animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
 
-            <control type="image" id="3003">
-                <posx>1</posx>
-                <posy>2</posy>
-                <width>200</width>
-                <height>38</height>
-                <aspectratio>stretch</aspectratio>
-                <texture colordiffuse="55000000" border="12">rounded_rect.png</texture>
-            </control>
-
-            <control type="image" id="3004">
-                <posx>0</posx>
-                <posy>0</posy>
-                <width>200</width>
-                <height>38</height>
-                <aspectratio>stretch</aspectratio>
-                <texture colordiffuse="FFF8F8F8" border="12">rounded_rect.png</texture>
-            </control>
-
+            <!-- Skip pill (primary) -->
             <control type="button" id="3001">
                 <posx>0</posx>
                 <posy>0</posy>
-                <width>200</width>
+                <width min="230" max="245">auto</width>
                 <height>38</height>
                 <align>center</align>
                 <aligny>center</aligny>
                 <font>font12</font>
                 <textcolor>FF111111</textcolor>
                 <focusedcolor>FF000000</focusedcolor>
-                <texturefocus colordiffuse="FFFFFFFF" border="12">rounded_rect.png</texturefocus>
-                <texturenofocus colordiffuse="FFF8F8F8" border="12">rounded_rect.png</texturenofocus>
+                <texturefocus colordiffuse="FFFFFFFF" border="12">special://home/addons/plugin.video.tidb/resources/skins/default/720p/rounded_rect.png</texturefocus>
+                <texturenofocus colordiffuse="FFF8F8F8" border="12">special://home/addons/plugin.video.tidb/resources/skins/default/720p/rounded_rect.png</texturenofocus>
                 <label>Skip intro</label>
+            </control>
+
+            <!-- Report pill (secondary), directly under the skip pill. It carries no
+                 <visible> condition: Kodi's Control.setVisible can hide a control
+                 but never show one a condition hides, so overlay.py decides (and
+                 the mark-intro overlay, which shares this XML, hides it). -->
+            <control type="button" id="3002">
+                <posx>0</posx>
+                <posy>44</posy>
+                <width min="230" max="245">auto</width>
+                <height>38</height>
+                <align>center</align>
+                <aligny>center</aligny>
+                <font>font12</font>
+                <textcolor>FFF0F0F0</textcolor>
+                <focusedcolor>FFFFFFFF</focusedcolor>
+                <texturefocus colordiffuse="FF3A3A3A" border="12">special://home/addons/plugin.video.tidb/resources/skins/default/720p/rounded_rect.png</texturefocus>
+                <texturenofocus colordiffuse="B0000000" border="12">special://home/addons/plugin.video.tidb/resources/skins/default/720p/rounded_rect.png</texturenofocus>
+                <label>Report</label>
             </control>
         </control>
     </controls>

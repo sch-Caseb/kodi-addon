@@ -1,15 +1,16 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 TheIntroDB
 #
 # skip intro button windowxml — background thread closes when playhead passes intro end
-import os
 import threading
 import time
 import xbmc
 import xbmcgui
 import xbmcaddon
-import xbmcvfs
 from typing import Optional, Callable
+
+import addon_settings
+import button_styles
 
 ADDON = xbmcaddon.Addon()
 ADDON_PATH: str = ADDON.getAddonInfo('path')
@@ -25,8 +26,6 @@ def _detect_res() -> str:
 
 
 _OVERLAY_RES = _detect_res()
-_BG_IMAGE_SHADOW = 3003
-_BG_IMAGE_FILL = 3004
 
 # String IDs for localization
 STR_SKIP_INTRO = 32001
@@ -34,6 +33,7 @@ STR_SKIP_RECAP = 32003
 STR_SKIP_CREDITS = 32004
 STR_SKIP_PREVIEW = 32005
 STR_NEXT_EPISODE = 32012
+STR_REPORT = 32043
 
 # must match overlay.xml window id
 OVERLAY_WINDOW_ID = 14000
@@ -42,6 +42,7 @@ ACTION_SELECT = 7
 ACTION_PREVIOUS_MENU = 10
 ACTION_BACK = 92
 BUTTON_ID = 3001
+FLAG_BUTTON_ID = 3002
 
 _POLL_INTERVAL = 0.5
 _START_POLL_INTERVAL = 0.25
@@ -49,24 +50,20 @@ _CLOCK_ADVANCE_EPSILON = 0.05
 _DEFAULT_DISPLAY_SECONDS = 0  # 0 = keep until segment ends; users can override via General setting 'button_display_seconds'
 
 
-def _rounded_rect_texture_path() -> str:
-    joined = os.path.join(
-        ADDON_PATH, 'resources', 'skins', 'default', _OVERLAY_RES, 'rounded_rect.png')
-    return xbmcvfs.translatePath(joined)
-
-
 class SkipOverlay(xbmcgui.WindowXMLDialog):
 
     def __new__(cls, xml_file: str, addon_path: str, skin: str, res: str,
                 callback: Optional[Callable[[], None]] = None, intro_end: Optional[float] = None,
                 player: Optional[xbmc.Player] = None, monitor: Optional[xbmc.Monitor] = None,
-                segment_type: str = 'intro', segment_index: int = 0) -> 'SkipOverlay':
+                segment_type: str = 'intro', segment_index: int = 0,
+                flag_callback: Optional[Callable[[], bool]] = None) -> 'SkipOverlay':
         return super(SkipOverlay, cls).__new__(cls, xml_file, addon_path, skin, res)  # type: ignore[call-arg]
 
     def __init__(self, xml_file: str, addon_path: str, skin: str, res: str,
                  callback: Optional[Callable[[], None]] = None, intro_end: Optional[float] = None,
                  player: Optional[xbmc.Player] = None, monitor: Optional[xbmc.Monitor] = None,
-                 segment_type: str = 'intro', segment_index: int = 0) -> None:
+                 segment_type: str = 'intro', segment_index: int = 0,
+                 flag_callback: Optional[Callable[[], bool]] = None) -> None:
         super(SkipOverlay, self).__init__(xml_file, addon_path, skin, res)
         self._skip_pressed: bool = False
         self._callback: Optional[Callable[[], None]] = callback
@@ -79,6 +76,9 @@ class SkipOverlay(xbmcgui.WindowXMLDialog):
         self._segment_type: str = segment_type
         self._segment_index: int = segment_index
         self._display_deadline: Optional[float] = None
+        self._flag_callback: Optional[Callable[[], bool]] = flag_callback
+        self._flag_in_flight: bool = False
+        self._flag_reported: bool = False
 
     @property
     def skip_pressed(self) -> bool:
@@ -103,14 +103,6 @@ class SkipOverlay(xbmcgui.WindowXMLDialog):
             self._dismiss_main_thread()
             return
         
-        # Reload pill textures by absolute path (relative paths sometimes fail for addon WindowXML on some platforms).
-        try:
-            tex = _rounded_rect_texture_path()
-            self.getControl(_BG_IMAGE_SHADOW).setImage(tex)
-            self.getControl(_BG_IMAGE_FILL).setImage(tex)
-        except Exception as e:
-            xbmc.log('[TheIntroDB] Overlay background textures: {}'.format(e), xbmc.LOGWARNING)
-        
         # Set dynamic button text based on segment type
         try:
             button_text = self._get_segment_button_text(self._segment_type)
@@ -119,7 +111,30 @@ class SkipOverlay(xbmcgui.WindowXMLDialog):
                 button_control.setLabel(button_text)
         except Exception as e:
             xbmc.log('[TheIntroDB] Failed to set button text: {}'.format(e), xbmc.LOGWARNING)
-        
+
+        # Report pill: drawn only when this prompt carries a way to report the
+        # segment. Kodi's Control.setVisible can hide a control but cannot show one
+        # whose XML <visible> condition is false (CGUIControl::SetVisible only moves
+        # the force-hidden flag when setVisState is false, which is how Python calls
+        # it), so these controls carry no condition in overlay.xml and Python owns
+        # the decision. The mark-intro overlay shares that XML and hides them in its
+        # own onInit.
+        # The pills are drawn by the buttons' own textures — one control per pill, and
+        # the texture is a relative path inside the style's own folder, which Kodi
+        # resolves against that folder. Nothing to load or size from here.
+        show_report = self._flag_callback is not None
+        try:
+            self.getControl(FLAG_BUTTON_ID).setVisible(show_report)
+        except Exception as e:
+            xbmc.log('[TheIntroDB] Report pill visibility: {}'.format(e), xbmc.LOGWARNING)
+
+        try:
+            flag_button = self.getControl(FLAG_BUTTON_ID)
+            if isinstance(flag_button, xbmcgui.ControlButton):
+                flag_button.setLabel(ADDON.getLocalizedString(STR_REPORT))
+        except Exception as e:
+            xbmc.log('[TheIntroDB] Report pill setup failed: {}'.format(e), xbmc.LOGWARNING)
+
         try:
             self.setFocusId(BUTTON_ID)
         except Exception:
@@ -127,7 +142,7 @@ class SkipOverlay(xbmcgui.WindowXMLDialog):
         if self._intro_end is not None and self._player is not None:
             # Read configurable display duration (0 = keep until segment ends)
             try:
-                display_secs = int(ADDON.getSetting('button_display_seconds'))
+                display_secs = int(addon_settings.setting('button_display_seconds') or 0)
             except (ValueError, TypeError):
                 display_secs = _DEFAULT_DISPLAY_SECONDS
             if display_secs > 0:
@@ -141,13 +156,18 @@ class SkipOverlay(xbmcgui.WindowXMLDialog):
     def onClick(self, controlId: int) -> None:
         if controlId == BUTTON_ID:
             self._do_skip()
+        elif controlId == FLAG_BUTTON_ID:
+            self._do_flag()
 
     def onAction(self, action: xbmcgui.Action) -> None:
         aid = action.getId()
         if aid == ACTION_SELECT:
             try:
-                if self.getFocusId() == BUTTON_ID:
+                focused = self.getFocusId()
+                if focused == BUTTON_ID:
                     self._do_skip()
+                elif focused == FLAG_BUTTON_ID:
+                    self._do_flag()
             except Exception:
                 pass
             return
@@ -166,6 +186,41 @@ class SkipOverlay(xbmcgui.WindowXMLDialog):
             except Exception:
                 pass
         self._dismiss_main_thread()
+
+    def _do_flag(self) -> None:
+        """Report the segment, without blocking the GUI or skipping.
+
+        The callback makes a network round trip and this runs on Kodi's GUI
+        thread, so the work goes to a worker and the pill stays open: reporting
+        a bad segment and skipping it are separate decisions. A press already in
+        flight, or one on a segment this prompt has reported, is ignored —
+        TheIntroDB keys one vote per account per media, and Kodi can deliver one
+        OK press as both a click and a select action.
+        """
+        with self._lock:
+            if self._closed or self._flag_in_flight or self._flag_reported:
+                return
+            self._flag_in_flight = True
+        callback = self._flag_callback
+        if callback is None:
+            with self._lock:
+                self._flag_in_flight = False
+            return
+        worker = threading.Thread(target=self._run_flag, args=(callback,))
+        worker.daemon = True
+        worker.start()
+
+    def _run_flag(self, callback: Callable[[], bool]) -> None:
+        """Run the report off the GUI thread, and remember one that was taken."""
+        reported = False
+        try:
+            reported = bool(callback())
+        except Exception as e:
+            xbmc.log('[TheIntroDB] Report failed: {}'.format(e), xbmc.LOGERROR)
+        with self._lock:
+            self._flag_in_flight = False
+            if reported:
+                self._flag_reported = True
 
     def _poll_loop(self) -> None:
         # close from worker thread using dialog.close builtin — kodi does not like gui from random threads otherwise
@@ -221,7 +276,8 @@ class SkipOverlay(xbmcgui.WindowXMLDialog):
 
 def show_skip_overlay(callback: Optional[Callable[[], None]] = None, intro_end: Optional[float] = None,
                       player: Optional[xbmc.Player] = None, monitor: Optional[xbmc.Monitor] = None,
-                      segment_type: str = 'intro', segment_index: int = 0) -> bool:
+                      segment_type: str = 'intro', segment_index: int = 0,
+                      flag_callback: Optional[Callable[[], bool]] = None) -> bool:
     # blocks until window closes; true if user hit skip
     mon = monitor if monitor is not None else xbmc.Monitor()
     if mon.abortRequested():
@@ -232,7 +288,7 @@ def show_skip_overlay(callback: Optional[Callable[[], None]] = None, intro_end: 
         wnd = SkipOverlay(
             'overlay.xml',
             ADDON_PATH,
-            'default',
+            button_styles.resolve(ADDON_PATH, _OVERLAY_RES),
             _OVERLAY_RES,
             callback=callback,
             intro_end=intro_end,
@@ -240,6 +296,7 @@ def show_skip_overlay(callback: Optional[Callable[[], None]] = None, intro_end: 
             monitor=monitor,
             segment_type=segment_type,
             segment_index=segment_index,
+            flag_callback=flag_callback,
         )
         wnd.doModal()
         pressed = wnd.skip_pressed

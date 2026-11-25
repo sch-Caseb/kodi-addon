@@ -1,6 +1,6 @@
 <img align="right" width="88" src="https://raw.githubusercontent.com/TheIntroDB/.github/main/integrations/kodi.png" alt="Kodi">
 
-[![Kodi 19%2B](https://img.shields.io/badge/Kodi-19%2B-17B2E7?style=flat-square&logo=kodi&logoColor=4ade80&labelColor=0d0d0d)](https://kodi.tv)
+[![Kodi 20%2B](https://img.shields.io/badge/Kodi-20%2B-17B2E7?style=flat-square&logo=kodi&logoColor=4ade80&labelColor=0d0d0d)](https://kodi.tv)
 [![License](https://img.shields.io/github/license/TheIntroDB/kodi-addon?style=flat-square&logo=gnu&logoColor=4ade80&label=License&labelColor=0d0d0d&color=038939)](https://github.com/TheIntroDB/kodi-addon/blob/main/LICENSE)
 
 [![Stars](https://img.shields.io/github/stars/TheIntroDB/kodi-addon?style=flat-square&logo=github&logoColor=4ade80&label=Stars&labelColor=0d0d0d&color=038939)](https://github.com/TheIntroDB/kodi-addon/stargazers)
@@ -14,7 +14,7 @@
 
 Kodi service add-on that gets intro, recap, credits, and preview segments from **[TheIntroDB](https://theintrodb.org)** for movies and TV shows and shows a skip button or auto skips for you!
 
-**Requirements:** Kodi 19+. **TVDB metadata is recommended**: TVDB is the API's identity, so it is what the add-on asks with first (TMDB, then IMDb, are fallbacks).
+**Requirements:** Kodi 20+. **TVDB metadata is recommended**: TVDB is the API's identity, so it is what the add-on asks with first (TMDB, then IMDb, are fallbacks).
 
 **Important:** Lookups happen when playback starts. If the current item does not expose a usable **TVDB**, **TMDb** or **IMDb** ID, the add-on cannot match it with TheIntroDB.
 
@@ -34,7 +34,7 @@ Kodi service add-on that gets intro, recap, credits, and preview segments from *
 
 ### Option B: Add-on zip only
 
-1. Download the latest add-on zip [plugin.video.tidb-1.8.1.zip](https://theintrodb.github.io/kodi-addon/plugin.video.tidb-1.8.1.zip):
+1. Download the latest add-on zip [plugin.video.tidb-2.2.2.zip](https://theintrodb.github.io/kodi-addon/plugin.video.tidb-2.2.2.zip):
 2. In Kodi, choose **Settings → Add-ons → Install from zip file**.
 3. Select the zip to install the add-on directly.
 
@@ -61,6 +61,10 @@ On each new playback, the add-on reads what Kodi exposes for the current item th
 
 It then calls TheIntroDB, retrieves segment **start** and **end** times, waits until the segment window begins, and either shows the skip overlay or seeks automatically depending on your settings.
 
+When an API key is set, the skip prompt also offers a **Report** pill under the skip pill. Pressing it reports the media (and, for an episode, the episode being watched) to TheIntroDB as having a wrong segment. Reporting does not skip, so the skip pill stays on offer, and each prompt reports a segment once.
+
+With **Offer to submit intros on pause** enabled, pausing in the first five minutes of an episode offers to mark an intro start and end and submit it. The prompt is only offered for a title TheIntroDB has no intro for — if one exists, the add-on says so rather than staying silent, and the **Report** button is the way to contest it.
+
 ## Configuration
 
 TheIntroDB Kodi Addon includes a few settings to adjust behavior:
@@ -69,6 +73,8 @@ TheIntroDB Kodi Addon includes a few settings to adjust behavior:
 - **Extra seconds after segment end**: Adds a small offset to the skip target
 - **Enable lookups**: Turns TheIntroDB requests on or off
 - **API key**: Lets you use your TheIntroDB API key.
+- **Report button**: Shows a **Report** button under the skip prompt whenever an API key is set, for telling TheIntroDB that a segment is wrong. The report is a vote on your account, so there is nothing to send without a key. Turn on **Hide the Report button** under Reporting if you would rather not see it.
+- **Button style**: **Classic** (the flat pill the add-on has always drawn) or **Glass** (translucent, fully rounded, with a hairline edge, from the Stremio Enhanced glass theme). Both are drawn by the button itself, so the box fits its label in every language instead of scrolling: Kodi sizes a button to its text, with a design floor of 350px (1080i) or 230px (720p) and a cap of 390px/245px. Fitting every shipped label is why the pills are wider than they used to be. Glass is as close to glass as Kodi gets — its GUI has no backdrop blur, so it is translucency and a 1px edge rather than a frosted panel.
 - **Debug options**: Enables verbose logging and on-screen notifications
 
 ---
@@ -80,7 +86,17 @@ TheIntroDB Kodi Addon includes a few settings to adjust behavior:
 
 ## License
 
-See [LICENSE](LICENSE) for details.
+**GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) — see [LICENSE](LICENSE) for the full text.
+
+> This program is free software: you can redistribute it and/or modify it under the
+> terms of the GNU General Public License as published by the Free Software
+> Foundation, either version 3 of the License, or (at your option) any later version.
+>
+> This program is distributed in the hope that it will be useful, but WITHOUT ANY
+> WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+> PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Every source file carries `SPDX-License-Identifier: GPL-3.0-or-later`. The "or later" grant is deliberate: it lets the project adopt a future GPL version without re-licensing from every contributor.
 
 ---
 
